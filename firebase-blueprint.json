@@ -1,0 +1,359 @@
+{
+  "entities": {
+    "Profile": {
+      "title": "Financial Profile",
+      "description": "Per-user gamified finance progression, streak, currency preference, and monthly budget target.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the profile owner.",
+          "maxLength": 128
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name shown in the user's Morning Brief.",
+          "maxLength": 80
+        },
+        "currency": {
+          "type": "string",
+          "description": "Preferred ISO currency code.",
+          "enum": ["MYR", "USD", "SGD", "EUR", "GBP"]
+        },
+        "xp": {
+          "type": "number",
+          "description": "Cumulative experience points earned from tracking, quests, and lessons.",
+          "minimum": 0,
+          "maximum": 10000000
+        },
+        "level": {
+          "type": "number",
+          "description": "Current Dawn Level derived from XP.",
+          "minimum": 1,
+          "maximum": 500
+        },
+        "streakDays": {
+          "type": "number",
+          "description": "Consecutive active days logging or learning.",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "lastActiveDate": {
+          "type": "string",
+          "description": "ISO calendar date (YYYY-MM-DD) of last financial action.",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "completedLessonsCount": {
+          "type": "number",
+          "description": "Number of financial knowledge lessons completed.",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "questsCompletedCount": {
+          "type": "number",
+          "description": "Number of savings or habit quests completed.",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "monthlyBudgetTarget": {
+          "type": "number",
+          "description": "Target monthly expense ceiling in user currency.",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Server timestamp when the profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Server timestamp when the profile was last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "displayName",
+        "currency",
+        "xp",
+        "level",
+        "streakDays",
+        "lastActiveDate",
+        "completedLessonsCount",
+        "questsCompletedCount",
+        "monthlyBudgetTarget",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Wallet": {
+      "title": "Wallet Account",
+      "description": "A user-owned cash, bank, e-wallet, savings, or investment balance container.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the wallet owner.",
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "description": "Wallet display label.",
+          "maxLength": 60
+        },
+        "walletType": {
+          "type": "string",
+          "description": "Wallet classification.",
+          "enum": ["cash", "bank", "savings", "ewallet", "investment"]
+        },
+        "balance": {
+          "type": "number",
+          "description": "Current balance in the user's preferred currency.",
+          "minimum": -1000000000,
+          "maximum": 1000000000
+        },
+        "accentTone": {
+          "type": "string",
+          "description": "Visual accent palette identifier.",
+          "enum": ["amber", "emerald", "teal", "coral", "slate"]
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Server timestamp when the wallet was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Server timestamp when the wallet was last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "walletType",
+        "balance",
+        "accentTone",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Transaction": {
+      "title": "Financial Transaction",
+      "description": "Recorded income, expense, or savings goal allocation tied to a user wallet.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the record owner.",
+          "maxLength": 128
+        },
+        "walletId": {
+          "type": "string",
+          "description": "Document ID of the associated wallet.",
+          "maxLength": 128
+        },
+        "walletName": {
+          "type": "string",
+          "description": "Snapshot name of the associated wallet.",
+          "maxLength": 60
+        },
+        "txType": {
+          "type": "string",
+          "description": "Transaction flow direction.",
+          "enum": ["income", "expense", "transfer_save"]
+        },
+        "category": {
+          "type": "string",
+          "description": "Standardized spending or income category.",
+          "enum": [
+            "Salary & Income",
+            "Food & Dining",
+            "Transport",
+            "Bills & Utilities",
+            "Shopping",
+            "Health & Wellness",
+            "Learning",
+            "Savings & Goals",
+            "Entertainment",
+            "Other"
+          ]
+        },
+        "amount": {
+          "type": "number",
+          "description": "Positive transaction amount.",
+          "exclusiveMinimum": 0,
+          "maximum": 1000000000
+        },
+        "note": {
+          "type": "string",
+          "description": "Short memo describing the entry.",
+          "maxLength": 160
+        },
+        "occurredOn": {
+          "type": "string",
+          "description": "Calendar date (YYYY-MM-DD) of the transaction.",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "xpEarned": {
+          "type": "number",
+          "description": "Experience points awarded when logging this record.",
+          "minimum": 0,
+          "maximum": 500
+        },
+        "mindfulTag": {
+          "type": "string",
+          "description": "50/30/20 mindful reflection tag.",
+          "enum": ["need", "want", "future", "income"]
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Server timestamp when the transaction was logged."
+        }
+      },
+      "required": [
+        "ownerId",
+        "walletId",
+        "walletName",
+        "txType",
+        "category",
+        "amount",
+        "note",
+        "occurredOn",
+        "xpEarned",
+        "mindfulTag",
+        "createdAt"
+      ]
+    },
+    "Quest": {
+      "title": "Finance Quest or Lesson",
+      "description": "Savings target, mindful habit quest, or financial literacy lesson owned by a user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the quest owner.",
+          "maxLength": 128
+        },
+        "questKind": {
+          "type": "string",
+          "description": "Kind of gamified item.",
+          "enum": ["savings_goal", "habit_quest", "knowledge_lesson"]
+        },
+        "title": {
+          "type": "string",
+          "description": "Quest or lesson title.",
+          "maxLength": 100
+        },
+        "summary": {
+          "type": "string",
+          "description": "Concise overview of the quest or lesson.",
+          "maxLength": 300
+        },
+        "lessonBody": {
+          "type": "string",
+          "description": "Detailed educational guide text for lessons or coaching context.",
+          "maxLength": 3000
+        },
+        "quizQuestion": {
+          "type": "string",
+          "description": "Knowledge check prompt for lessons.",
+          "maxLength": 240
+        },
+        "quizOptionA": {
+          "type": "string",
+          "description": "First answer option.",
+          "maxLength": 140
+        },
+        "quizOptionB": {
+          "type": "string",
+          "description": "Second answer option.",
+          "maxLength": 140
+        },
+        "quizOptionC": {
+          "type": "string",
+          "description": "Third answer option.",
+          "maxLength": 140
+        },
+        "quizCorrectIndex": {
+          "type": "number",
+          "description": "0-based correct option index, or -1 if no quiz applies.",
+          "minimum": -1,
+          "maximum": 2
+        },
+        "targetAmount": {
+          "type": "number",
+          "description": "Savings target amount (0 for non-monetary quests).",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "currentAmount": {
+          "type": "number",
+          "description": "Progress amount funded toward targetAmount.",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "xpReward": {
+          "type": "number",
+          "description": "XP awarded upon completion.",
+          "minimum": 10,
+          "maximum": 1000
+        },
+        "difficulty": {
+          "type": "string",
+          "description": "Progression tier.",
+          "enum": ["starter", "steady", "mastery"]
+        },
+        "status": {
+          "type": "string",
+          "description": "Completion state.",
+          "enum": ["active", "completed"]
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Server timestamp when the quest was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Server timestamp when the quest was last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "questKind",
+        "title",
+        "summary",
+        "lessonBody",
+        "quizQuestion",
+        "quizOptionA",
+        "quizOptionB",
+        "quizOptionC",
+        "quizCorrectIndex",
+        "targetAmount",
+        "currentAmount",
+        "xpReward",
+        "difficulty",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/profiles/{userId}": {
+      "schema": "Profile",
+      "description": "User gamified financial progression and settings."
+    },
+    "/wallets/{walletId}": {
+      "schema": "Wallet",
+      "description": "User-owned wallets and balance accounts."
+    },
+    "/transactions/{transactionId}": {
+      "schema": "Transaction",
+      "description": "User-owned financial ledger entries."
+    },
+    "/quests/{questId}": {
+      "schema": "Quest",
+      "description": "User-owned savings quests, habit challenges, and academy lessons."
+    }
+  }
+}

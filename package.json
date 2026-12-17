@@ -1,0 +1,20 @@
+{
+  "name": "sunrise",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SunRise — Gamified personal finance, wallet tracker, and financial literacy companion",
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/app.js --bundle --format=esm --outfile=public/app.bundle.js --minify",
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "firebase": "^11.4.0"
+  },
+  "devDependencies": {
+    "@firebase/eslint-plugin-security-rules": "^0.0.2",
+    "esbuild": "^0.25.0",
+    "eslint": "^9.21.0"
+  }
+}

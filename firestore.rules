@@ -1,0 +1,281 @@
+rules_version = '2';
+
+// Assumed Data Model:
+// 1. Collection /profiles/{userId} (ID: Firebase Auth UID)
+//    fields: ownerId (string, == userId, <= 128, immutable), displayName (string, 1..80),
+//            currency (enum: MYR|USD|SGD|EUR|GBP), xp (number, 0..10000000),
+//            level (number, 1..500), streakDays (number, 0..10000),
+//            lastActiveDate (string, YYYY-MM-DD), completedLessonsCount (number, 0..1000),
+//            questsCompletedCount (number, 0..10000), monthlyBudgetTarget (number, 0..1000000000),
+//            createdAt (timestamp, immutable), updatedAt (timestamp)
+// 2. Collection /wallets/{walletId} (ID: auto-generated)
+//    fields: ownerId (string, == request.auth.uid, <= 128, immutable), name (string, 1..60),
+//            walletType (enum: cash|bank|savings|ewallet|investment),
+//            balance (number, -1000000000..1000000000),
+//            accentTone (enum: amber|emerald|teal|coral|slate),
+//            createdAt (timestamp, immutable), updatedAt (timestamp)
+// 3. Collection /transactions/{transactionId} (ID: auto-generated)
+//    fields: ownerId (string, == request.auth.uid, <= 128, immutable),
+//            walletId (string, 1..128, immutable, must reference caller-owned wallet),
+//            walletName (string, 1..60), txType (enum: income|expense|transfer_save),
+//            category (enum of 10 standard categories), amount (number, >0..1000000000),
+//            note (string, 1..160), occurredOn (string, YYYY-MM-DD),
+//            xpEarned (number, 0..500), mindfulTag (enum: need|want|future|income),
+//            createdAt (timestamp, immutable)
+// 4. Collection /quests/{questId} (ID: auto-generated or <uid>_<slug>)
+//    fields: ownerId (string, == request.auth.uid, <= 128, immutable),
+//            questKind (enum: savings_goal|habit_quest|knowledge_lesson, immutable),
+//            title (string, 1..100), summary (string, 1..300), lessonBody (string, <=3000),
+//            quizQuestion (string, <=240), quizOptionA..C (string, <=140),
+//            quizCorrectIndex (number, -1..2), targetAmount (number, 0..1000000000),
+//            currentAmount (number, 0..1000000000), xpReward (number, 10..1000),
+//            difficulty (enum: starter|steady|mastery), status (enum: active|completed),
+//            createdAt (timestamp, immutable), updatedAt (timestamp)
+//
+// Access Matrix:
+// - /profiles/{userId}: get, create, update, delete -> owner only (isOwner(userId)); list denied.
+// - /wallets/{walletId}: get, list, create, update, delete -> owner only (ownerId == request.auth.uid).
+// - /transactions/{transactionId}: get, list, create, update, delete -> owner only (ownerId == request.auth.uid);
+//     create also enforces caller ownership of referenced walletId via existsAfter + getAfter.
+// - /quests/{questId}: get, list, create, update, delete -> owner only (ownerId == request.auth.uid).
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isIsoDate(val) {
+      return val is string
+        && val.size() == 10
+        && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isValidProfile(data, userId) {
+      return hasRequiredFields([
+          'ownerId', 'displayName', 'currency', 'xp', 'level',
+          'streakDays', 'lastActiveDate', 'completedLessonsCount',
+          'questsCompletedCount', 'monthlyBudgetTarget', 'createdAt', 'updatedAt'
+        ])
+        && hasOnlyAllowedFields([
+          'ownerId', 'displayName', 'currency', 'xp', 'level',
+          'streakDays', 'lastActiveDate', 'completedLessonsCount',
+          'questsCompletedCount', 'monthlyBudgetTarget', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId.size() > 0
+        && data.ownerId.size() <= 128
+        && data.displayName is string
+        && data.displayName.size() > 0
+        && data.displayName.size() <= 80
+        && data.currency is string
+        && data.currency in ['MYR', 'USD', 'SGD', 'EUR', 'GBP']
+        && data.xp is number
+        && data.xp >= 0
+        && data.xp <= 10000000
+        && data.level is number
+        && data.level >= 1
+        && data.level <= 500
+        && data.streakDays is number
+        && data.streakDays >= 0
+        && data.streakDays <= 10000
+        && isIsoDate(data.lastActiveDate)
+        && data.completedLessonsCount is number
+        && data.completedLessonsCount >= 0
+        && data.completedLessonsCount <= 1000
+        && data.questsCompletedCount is number
+        && data.questsCompletedCount >= 0
+        && data.questsCompletedCount <= 10000
+        && data.monthlyBudgetTarget is number
+        && data.monthlyBudgetTarget >= 0
+        && data.monthlyBudgetTarget <= 1000000000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWallet(data) {
+      return hasRequiredFields([
+          'ownerId', 'name', 'walletType', 'balance', 'accentTone', 'createdAt', 'updatedAt'
+        ])
+        && hasOnlyAllowedFields([
+          'ownerId', 'name', 'walletType', 'balance', 'accentTone', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId.size() > 0
+        && data.ownerId.size() <= 128
+        && data.name is string
+        && data.name.size() > 0
+        && data.name.size() <= 60
+        && data.walletType is string
+        && data.walletType in ['cash', 'bank', 'savings', 'ewallet', 'investment']
+        && data.balance is number
+        && data.balance >= -1000000000
+        && data.balance <= 1000000000
+        && data.accentTone is string
+        && data.accentTone in ['amber', 'emerald', 'teal', 'coral', 'slate']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTransaction(data) {
+      return hasRequiredFields([
+          'ownerId', 'walletId', 'walletName', 'txType', 'category',
+          'amount', 'note', 'occurredOn', 'xpEarned', 'mindfulTag', 'createdAt'
+        ])
+        && hasOnlyAllowedFields([
+          'ownerId', 'walletId', 'walletName', 'txType', 'category',
+          'amount', 'note', 'occurredOn', 'xpEarned', 'mindfulTag', 'createdAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId.size() > 0
+        && data.ownerId.size() <= 128
+        && data.walletId is string
+        && data.walletId.size() > 0
+        && data.walletId.size() <= 128
+        && data.walletName is string
+        && data.walletName.size() > 0
+        && data.walletName.size() <= 60
+        && data.txType is string
+        && data.txType in ['income', 'expense', 'transfer_save']
+        && data.category is string
+        && data.category in [
+          'Salary & Income', 'Food & Dining', 'Transport', 'Bills & Utilities',
+          'Shopping', 'Health & Wellness', 'Learning', 'Savings & Goals',
+          'Entertainment', 'Other'
+        ]
+        && data.amount is number
+        && data.amount > 0
+        && data.amount <= 1000000000
+        && data.note is string
+        && data.note.size() > 0
+        && data.note.size() <= 160
+        && isIsoDate(data.occurredOn)
+        && data.xpEarned is number
+        && data.xpEarned >= 0
+        && data.xpEarned <= 500
+        && data.mindfulTag is string
+        && data.mindfulTag in ['need', 'want', 'future', 'income']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidQuest(data) {
+      return hasRequiredFields([
+          'ownerId', 'questKind', 'title', 'summary', 'lessonBody',
+          'quizQuestion', 'quizOptionA', 'quizOptionB', 'quizOptionC',
+          'quizCorrectIndex', 'targetAmount', 'currentAmount', 'xpReward',
+          'difficulty', 'status', 'createdAt', 'updatedAt'
+        ])
+        && hasOnlyAllowedFields([
+          'ownerId', 'questKind', 'title', 'summary', 'lessonBody',
+          'quizQuestion', 'quizOptionA', 'quizOptionB', 'quizOptionC',
+          'quizCorrectIndex', 'targetAmount', 'currentAmount', 'xpReward',
+          'difficulty', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId.size() > 0
+        && data.ownerId.size() <= 128
+        && data.questKind is string
+        && data.questKind in ['savings_goal', 'habit_quest', 'knowledge_lesson']
+        && data.title is string
+        && data.title.size() > 0
+        && data.title.size() <= 100
+        && data.summary is string
+        && data.summary.size() > 0
+        && data.summary.size() <= 300
+        && data.lessonBody is string
+        && data.lessonBody.size() <= 3000
+        && data.quizQuestion is string
+        && data.quizQuestion.size() <= 240
+        && data.quizOptionA is string
+        && data.quizOptionA.size() <= 140
+        && data.quizOptionB is string
+        && data.quizOptionB.size() <= 140
+        && data.quizOptionC is string
+        && data.quizOptionC.size() <= 140
+        && data.quizCorrectIndex is number
+        && data.quizCorrectIndex >= -1
+        && data.quizCorrectIndex <= 2
+        && data.targetAmount is number
+        && data.targetAmount >= 0
+        && data.targetAmount <= 1000000000
+        && data.currentAmount is number
+        && data.currentAmount >= 0
+        && data.currentAmount <= 1000000000
+        && data.xpReward is number
+        && data.xpReward >= 10
+        && data.xpReward <= 1000
+        && data.difficulty is string
+        && data.difficulty in ['starter', 'steady', 'mastery']
+        && data.status is string
+        && data.status in ['active', 'completed']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /profiles/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && isValidProfile(request.resource.data, userId);
+      allow update: if isOwner(userId)
+        && isValidProfile(request.resource.data, userId)
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt']);
+      allow delete: if isOwner(userId);
+    }
+
+    match /wallets/{walletId} {
+      allow get, list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidWallet(request.resource.data);
+      allow update: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid
+        && isValidWallet(request.resource.data)
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt']);
+      allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /transactions/{transactionId} {
+      allow get, list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidTransaction(request.resource.data)
+        && existsAfter(/databases/$(database)/documents/wallets/$(request.resource.data.walletId))
+        && getAfter(/databases/$(database)/documents/wallets/$(request.resource.data.walletId)).data.ownerId == request.auth.uid;
+      allow update: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid
+        && isValidTransaction(request.resource.data)
+        && areImmutableFieldsUnchanged(['ownerId', 'walletId', 'createdAt']);
+      allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /quests/{questId} {
+      allow get, list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidQuest(request.resource.data);
+      allow update: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid
+        && isValidQuest(request.resource.data)
+        && areImmutableFieldsUnchanged(['ownerId', 'questKind', 'createdAt']);
+      allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+    }
+  }
+}

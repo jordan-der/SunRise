@@ -1,0 +1,28 @@
+# Dependencies & build output
+node_modules/
+public/app.bundle.js
+
+# Secrets & logs
+.env
+.env.*
+*.log
+.DS_Store
+
+# Host home directory system files & directories
+.android/
+.bun/
+.cache/
+.config/
+.gemini/
+.gradle/
+.local/
+.npm/
+.pki/
+.ssh/
+.bash*
+.profile
+.lesshst
+.python_history
+.viminfo
+.gitconfig
+upload/

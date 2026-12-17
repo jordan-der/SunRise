@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SunRise — Gamified Wallet, Cashflow & Financial Wisdom</title>
+    <meta
+      name="description"
+      content="SunRise helps you track wallets and daily transactions, build mindful 50/30/20 money habits, level up through savings quests, and master real-life personal finance."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="sunrise-shell">
+      <header class="topbar">
+        <div class="topbar-inner">
+          <a href="#brief" class="brand" id="brand-home-link">
+            <span class="brand-mark" aria-hidden="true">
+              <svg viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="18" cy="20" r="8" fill="#EA8C1E" />
+                <path
+                  d="M18 5V9M8.1 9.1L10.9 11.9M27.9 9.1L25.1 11.9M4 20H7M29 20H32"
+                  stroke="#EA8C1E"
+                  stroke-width="2.4"
+                  stroke-linecap="round"
+                />
+                <path
+                  d="M6 25.5H30"
+                  stroke="#1B2432"
+                  stroke-width="2.2"
+                  stroke-linecap="round"
+                />
+              </svg>
+            </span>
+            <span class="brand-text">
+              <span class="brand-name">SunRise</span>
+              <span class="brand-tagline">Mindful Wealth &amp; Quests</span>
+            </span>
+          </a>
+
+          <nav class="main-nav" aria-label="Primary Navigation">
+            <button type="button" class="nav-tab is-active" data-tab="brief" id="nav-tab-brief">
+              Morning Brief
+            </button>
+            <button type="button" class="nav-tab" data-tab="wallets" id="nav-tab-wallets">
+              Wallets &amp; Ledger
+            </button>
+            <button type="button" class="nav-tab" data-tab="quests" id="nav-tab-quests">
+              Quests &amp; Goals
+            </button>
+            <button type="button" class="nav-tab" data-tab="academy" id="nav-tab-academy">
+              Knowledge Academy
+            </button>
+          </nav>
+
+          <div class="topbar-controls">
+            <div class="rank-pill" id="header-rank-pill" title="Current Dawn Rank and Level">
+              <span class="rank-level" id="header-level">Lv. 1</span>
+              <span class="rank-title" id="header-rank-name">Early Riser</span>
+            </div>
+
+            <label class="sr-only" for="currency-select">Display Currency</label>
+            <select id="currency-select" class="currency-select" aria-label="Currency">
+              <option value="MYR">MYR (RM)</option>
+              <option value="USD">USD ($)</option>
+              <option value="SGD">SGD (S$)</option>
+              <option value="EUR">EUR (€)</option>
+              <option value="GBP">GBP (£)</option>
+            </select>
+
+            <div id="auth-controls" class="auth-controls">
+              <button type="button" id="btn-signin" class="btn btn-primary">
+                Sign in with Google
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <div id="alert-banner" class="alert-banner" role="alert" hidden>
+        <div class="alert-content">
+          <strong id="alert-title">Notice</strong>
+          <p id="alert-message"></p>
+        </div>
+        <div class="alert-actions">
+          <a
+            id="alert-external-link"
+            class="btn btn-secondary btn-sm"
+            href="#"
+            target="_blank"
+            rel="noopener noreferrer"
+            hidden
+          >
+            Open in Browser to Sign In
+          </a>
+          <button type="button" id="btn-dismiss-alert" class="btn btn-ghost btn-sm">
+            Dismiss
+          </button>
+        </div>
+      </div>
+
+      <main class="main-content" id="main-content">
+        <!-- View rendered dynamically by src/app.js -->
+      </main>
+
+      <div id="toast-region" class="toast-region" aria-live="polite"></div>
+    </div>
+
+    <script type="module" src="/app.bundle.js"></script>
+  </body>
+</html>
