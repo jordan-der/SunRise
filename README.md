@@ -1,13 +1,19 @@
 # SunRise
 
-SunRise is a gamified personal finance companion that combines multi-wallet tracking, a mindful 50/30/20 ledger, real-life savings and habit quests, and an interactive financial literacy academy.
+SunRise is a playable personal finance adventure game paired with a real-life wallet vault. Explore the islands of Dawn Valley, master core financial concepts through progressive mini-games, earn virtual Sun Coins to build your Sanctuary, and ignite your Dawn Beacon by keeping real-life wallet habits.
 
-## Features
+## Game World & Mini-Games
 
-- **Morning Brief & Mindful Compass**: Net balance summary, monthly budget pace, live 50/30/20 Need / Want / Future cashflow coaching, Dawn Rank progression, XP meter, and daily tracking streak.
-- **Wallets & Ledger**: Organize Cash, Bank, Savings, E-Wallet, and Investment accounts; log income, expenses, and savings allocations with instant `+XP` rewards and atomic balance updates.
-- **Quests & Goals**: Build momentum with custom savings goals and financial habit quests, funding targets directly from your wallets.
-- **Knowledge Academy**: Interactive personal finance lessons with check-your-understanding quizzes and XP rewards.
+1. **Sunlit Market (`Cashflow Conveyor`)** — Real-time arcade lane sorter teaching 50 / 30 / 20 cashflow balance, impulse-trap rejection, and subscription creep cleanup.
+2. **Storm Coast (`Storm Shelter Survival`)** — Seasonal resource survival balancing liquid emergency reserves against high-yield assets and urgent scam traps.
+3. **Ember Cavern (`Debt Hydra Breaker`)** — Turn-based tactical RPG battle contrasting Debt Avalanche vs. Snowball payoff math and compounding APR.
+4. **Horizon Harbor (`Compound Archipelago`)** — Multi-year compounding simulator pitting diversified assets against inflation erosion and market cycles.
+5. **Zenith Spire (`First-Home & FIRE Horizon`, Pro Preview)** — Interactive 20-year housing strategy and 25× Financial Independence crossover sandbox.
+
+## Real-Life Vault & Monetization Lab
+
+- **Vault House:** Multi-wallet balance tracking, atomic ledger entries, 50 / 30 / 20 mindful coaching, and savings quests—every real-life entry lights your **Dawn Beacon** (`1.5x` Sun Coins + 1 Protective Shield in mini-games).
+- **Merchant Airship (Monetization Lab):** Compare Free Forever vs. SunRise Pass tiers, toggle **Founder Pro Preview** live, and submit player feature/pricing votes.
 
 ## Local Development
 
@@ -17,4 +23,4 @@ bun run build
 npm start
 ```
 
-The server starts on `http://localhost:8080` (or the port specified by `PORT`).
+The server listens on `http://localhost:8080` (or `PORT`).

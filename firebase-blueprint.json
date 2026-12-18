@@ -5,85 +5,82 @@
       "description": "Per-user gamified finance progression, streak, currency preference, and monthly budget target.",
       "type": "object",
       "properties": {
-        "ownerId": {
-          "type": "string",
-          "description": "Firebase Auth UID of the profile owner.",
-          "maxLength": 128
-        },
-        "displayName": {
-          "type": "string",
-          "description": "Display name shown in the user's Morning Brief.",
-          "maxLength": 80
-        },
-        "currency": {
-          "type": "string",
-          "description": "Preferred ISO currency code.",
-          "enum": ["MYR", "USD", "SGD", "EUR", "GBP"]
-        },
-        "xp": {
-          "type": "number",
-          "description": "Cumulative experience points earned from tracking, quests, and lessons.",
-          "minimum": 0,
-          "maximum": 10000000
-        },
-        "level": {
-          "type": "number",
-          "description": "Current Dawn Level derived from XP.",
-          "minimum": 1,
-          "maximum": 500
-        },
-        "streakDays": {
-          "type": "number",
-          "description": "Consecutive active days logging or learning.",
-          "minimum": 0,
-          "maximum": 10000
-        },
-        "lastActiveDate": {
-          "type": "string",
-          "description": "ISO calendar date (YYYY-MM-DD) of last financial action.",
-          "maxLength": 10,
-          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
-        },
-        "completedLessonsCount": {
-          "type": "number",
-          "description": "Number of financial knowledge lessons completed.",
-          "minimum": 0,
-          "maximum": 1000
-        },
-        "questsCompletedCount": {
-          "type": "number",
-          "description": "Number of savings or habit quests completed.",
-          "minimum": 0,
-          "maximum": 10000
-        },
-        "monthlyBudgetTarget": {
-          "type": "number",
-          "description": "Target monthly expense ceiling in user currency.",
-          "minimum": 0,
-          "maximum": 1000000000
-        },
-        "createdAt": {
-          "type": "string",
-          "description": "Server timestamp when the profile was created."
-        },
-        "updatedAt": {
-          "type": "string",
-          "description": "Server timestamp when the profile was last updated."
-        }
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "displayName": { "type": "string", "maxLength": 80 },
+        "currency": { "type": "string", "enum": ["MYR", "USD", "SGD", "EUR", "GBP"] },
+        "xp": { "type": "integer", "minimum": 0, "maximum": 10000000 },
+        "level": { "type": "integer", "minimum": 1, "maximum": 500 },
+        "streakDays": { "type": "integer", "minimum": 0, "maximum": 10000 },
+        "lastActiveDate": { "type": "string", "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "completedLessonsCount": { "type": "integer", "minimum": 0, "maximum": 1000 },
+        "questsCompletedCount": { "type": "integer", "minimum": 0, "maximum": 10000 },
+        "monthlyBudgetTarget": { "type": "number", "minimum": 0, "maximum": 1000000000 },
+        "createdAt": { "type": "string", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "description": "Server timestamp" }
       },
       "required": [
-        "ownerId",
-        "displayName",
-        "currency",
-        "xp",
-        "level",
-        "streakDays",
-        "lastActiveDate",
-        "completedLessonsCount",
-        "questsCompletedCount",
-        "monthlyBudgetTarget",
-        "createdAt",
-        "updatedAt"
+        "ownerId", "displayName", "currency", "xp", "level", "streakDays",
+        "lastActiveDate", "completedLessonsCount", "questsCompletedCount",
+        "monthlyBudgetTarget", "createdAt", "updatedAt"
+      ]
+    },
+    "GameState": {
+      "title": "Overworld Game State",
+      "description": "Player's virtual Sun Coins, island stage stars, Sanctuary landmarks, themes, Dawn Beacon status, and Founder Pro preview toggle.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "sunCoins": { "type": "integer", "minimum": 0, "maximum": 10000000 },
+        "totalStars": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "completedStagesCount": { "type": "integer", "minimum": 0, "maximum": 20 },
+        "stageStars": {
+          "type": "object",
+          "description": "Best star rating (0..3) for each of the 14 stages.",
+          "properties": {
+            "m1": { "type": "integer", "minimum": 0, "maximum": 3 },
+            "m2": { "type": "integer", "minimum": 0, "maximum": 3 },
+            "m3": { "type": "integer", "minimum": 0, "maximum": 3 },
+            "s1": { "type": "integer", "minimum": 0, "maximum": 3 },
+            "s2": { "type": "integer", "minimum": 0, "maximum": 3 },
+            "s3": { "type": "integer", "minimum": 0, "maximum": 3 },
+            "h1": { "type": "integer", "minimum": 0, "maximum": 3 },
+            "h2": { "type": "integer", "minimum": 0, "maximum": 3 },
+            "h3": { "type": "integer", "minimum": 0, "maximum": 3 },
+            "c1": { "type": "integer", "minimum": 0, "maximum": 3 },
+            "c2": { "type": "integer", "minimum": 0, "maximum": 3 },
+            "c3": { "type": "integer", "minimum": 0, "maximum": 3 },
+            "p1": { "type": "integer", "minimum": 0, "maximum": 3 },
+            "p2": { "type": "integer", "minimum": 0, "maximum": 3 }
+          },
+          "required": ["m1", "m2", "m3", "s1", "s2", "s3", "h1", "h2", "h3", "c1", "c2", "c3", "p1", "p2"]
+        },
+        "landmarks": {
+          "type": "object",
+          "description": "Constructed animated landmarks on the Home Sanctuary.",
+          "properties": {
+            "windmill": { "type": "boolean" },
+            "lighthouse": { "type": "boolean" },
+            "forge": { "type": "boolean" },
+            "observatory": { "type": "boolean" }
+          },
+          "required": ["windmill", "lighthouse", "forge", "observatory"]
+        },
+        "activeTheme": {
+          "type": "string",
+          "enum": ["golden_dawn", "emerald_tropics", "neon_kl", "kyoto_dusk"]
+        },
+        "themeEmeraldUnlocked": { "type": "boolean" },
+        "themeNeonUnlocked": { "type": "boolean" },
+        "themeKyotoUnlocked": { "type": "boolean" },
+        "founderProPreview": { "type": "boolean" },
+        "lastBeaconDate": { "type": "string", "maxLength": 10 },
+        "createdAt": { "type": "string", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "description": "Server timestamp" }
+      },
+      "required": [
+        "ownerId", "sunCoins", "totalStars", "completedStagesCount", "stageStars",
+        "landmarks", "activeTheme", "themeEmeraldUnlocked", "themeNeonUnlocked",
+        "themeKyotoUnlocked", "founderProPreview", "lastBeaconDate", "createdAt", "updatedAt"
       ]
     },
     "Wallet": {
@@ -91,269 +88,127 @@
       "description": "A user-owned cash, bank, e-wallet, savings, or investment balance container.",
       "type": "object",
       "properties": {
-        "ownerId": {
-          "type": "string",
-          "description": "Firebase Auth UID of the wallet owner.",
-          "maxLength": 128
-        },
-        "name": {
-          "type": "string",
-          "description": "Wallet display label.",
-          "maxLength": 60
-        },
-        "walletType": {
-          "type": "string",
-          "description": "Wallet classification.",
-          "enum": ["cash", "bank", "savings", "ewallet", "investment"]
-        },
-        "balance": {
-          "type": "number",
-          "description": "Current balance in the user's preferred currency.",
-          "minimum": -1000000000,
-          "maximum": 1000000000
-        },
-        "accentTone": {
-          "type": "string",
-          "description": "Visual accent palette identifier.",
-          "enum": ["amber", "emerald", "teal", "coral", "slate"]
-        },
-        "createdAt": {
-          "type": "string",
-          "description": "Server timestamp when the wallet was created."
-        },
-        "updatedAt": {
-          "type": "string",
-          "description": "Server timestamp when the wallet was last updated."
-        }
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 60 },
+        "walletType": { "type": "string", "enum": ["cash", "bank", "savings", "ewallet", "investment"] },
+        "balance": { "type": "number", "minimum": -1000000000, "maximum": 1000000000 },
+        "accentTone": { "type": "string", "enum": ["amber", "emerald", "teal", "coral", "slate"] },
+        "createdAt": { "type": "string", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "description": "Server timestamp" }
       },
-      "required": [
-        "ownerId",
-        "name",
-        "walletType",
-        "balance",
-        "accentTone",
-        "createdAt",
-        "updatedAt"
-      ]
+      "required": ["ownerId", "name", "walletType", "balance", "accentTone", "createdAt", "updatedAt"]
     },
     "Transaction": {
       "title": "Financial Transaction",
       "description": "Recorded income, expense, or savings goal allocation tied to a user wallet.",
       "type": "object",
       "properties": {
-        "ownerId": {
-          "type": "string",
-          "description": "Firebase Auth UID of the record owner.",
-          "maxLength": 128
-        },
-        "walletId": {
-          "type": "string",
-          "description": "Document ID of the associated wallet.",
-          "maxLength": 128
-        },
-        "walletName": {
-          "type": "string",
-          "description": "Snapshot name of the associated wallet.",
-          "maxLength": 60
-        },
-        "txType": {
-          "type": "string",
-          "description": "Transaction flow direction.",
-          "enum": ["income", "expense", "transfer_save"]
-        },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "walletId": { "type": "string", "maxLength": 128 },
+        "walletName": { "type": "string", "maxLength": 60 },
+        "txType": { "type": "string", "enum": ["income", "expense", "transfer_save"] },
         "category": {
           "type": "string",
-          "description": "Standardized spending or income category.",
           "enum": [
-            "Salary & Income",
-            "Food & Dining",
-            "Transport",
-            "Bills & Utilities",
-            "Shopping",
-            "Health & Wellness",
-            "Learning",
-            "Savings & Goals",
-            "Entertainment",
-            "Other"
+            "Salary & Income", "Food & Dining", "Transport", "Bills & Utilities",
+            "Shopping", "Health & Wellness", "Learning", "Savings & Goals",
+            "Entertainment", "Other"
           ]
         },
-        "amount": {
-          "type": "number",
-          "description": "Positive transaction amount.",
-          "exclusiveMinimum": 0,
-          "maximum": 1000000000
-        },
-        "note": {
-          "type": "string",
-          "description": "Short memo describing the entry.",
-          "maxLength": 160
-        },
-        "occurredOn": {
-          "type": "string",
-          "description": "Calendar date (YYYY-MM-DD) of the transaction.",
-          "maxLength": 10,
-          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
-        },
-        "xpEarned": {
-          "type": "number",
-          "description": "Experience points awarded when logging this record.",
-          "minimum": 0,
-          "maximum": 500
-        },
-        "mindfulTag": {
-          "type": "string",
-          "description": "50/30/20 mindful reflection tag.",
-          "enum": ["need", "want", "future", "income"]
-        },
-        "createdAt": {
-          "type": "string",
-          "description": "Server timestamp when the transaction was logged."
-        }
+        "amount": { "type": "number", "exclusiveMinimum": 0, "maximum": 1000000000 },
+        "note": { "type": "string", "maxLength": 160 },
+        "occurredOn": { "type": "string", "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "xpEarned": { "type": "integer", "minimum": 0, "maximum": 500 },
+        "mindfulTag": { "type": "string", "enum": ["need", "want", "future", "income"] },
+        "createdAt": { "type": "string", "description": "Server timestamp" }
       },
       "required": [
-        "ownerId",
-        "walletId",
-        "walletName",
-        "txType",
-        "category",
-        "amount",
-        "note",
-        "occurredOn",
-        "xpEarned",
-        "mindfulTag",
-        "createdAt"
+        "ownerId", "walletId", "walletName", "txType", "category", "amount",
+        "note", "occurredOn", "xpEarned", "mindfulTag", "createdAt"
       ]
     },
     "Quest": {
-      "title": "Finance Quest or Lesson",
-      "description": "Savings target, mindful habit quest, or financial literacy lesson owned by a user.",
+      "title": "Finance Quest or Legacy Lesson",
+      "description": "Savings target, mindful habit quest, or legacy lesson record owned by a user.",
       "type": "object",
       "properties": {
-        "ownerId": {
-          "type": "string",
-          "description": "Firebase Auth UID of the quest owner.",
-          "maxLength": 128
-        },
-        "questKind": {
-          "type": "string",
-          "description": "Kind of gamified item.",
-          "enum": ["savings_goal", "habit_quest", "knowledge_lesson"]
-        },
-        "title": {
-          "type": "string",
-          "description": "Quest or lesson title.",
-          "maxLength": 100
-        },
-        "summary": {
-          "type": "string",
-          "description": "Concise overview of the quest or lesson.",
-          "maxLength": 300
-        },
-        "lessonBody": {
-          "type": "string",
-          "description": "Detailed educational guide text for lessons or coaching context.",
-          "maxLength": 3000
-        },
-        "quizQuestion": {
-          "type": "string",
-          "description": "Knowledge check prompt for lessons.",
-          "maxLength": 240
-        },
-        "quizOptionA": {
-          "type": "string",
-          "description": "First answer option.",
-          "maxLength": 140
-        },
-        "quizOptionB": {
-          "type": "string",
-          "description": "Second answer option.",
-          "maxLength": 140
-        },
-        "quizOptionC": {
-          "type": "string",
-          "description": "Third answer option.",
-          "maxLength": 140
-        },
-        "quizCorrectIndex": {
-          "type": "number",
-          "description": "0-based correct option index, or -1 if no quiz applies.",
-          "minimum": -1,
-          "maximum": 2
-        },
-        "targetAmount": {
-          "type": "number",
-          "description": "Savings target amount (0 for non-monetary quests).",
-          "minimum": 0,
-          "maximum": 1000000000
-        },
-        "currentAmount": {
-          "type": "number",
-          "description": "Progress amount funded toward targetAmount.",
-          "minimum": 0,
-          "maximum": 1000000000
-        },
-        "xpReward": {
-          "type": "number",
-          "description": "XP awarded upon completion.",
-          "minimum": 10,
-          "maximum": 1000
-        },
-        "difficulty": {
-          "type": "string",
-          "description": "Progression tier.",
-          "enum": ["starter", "steady", "mastery"]
-        },
-        "status": {
-          "type": "string",
-          "description": "Completion state.",
-          "enum": ["active", "completed"]
-        },
-        "createdAt": {
-          "type": "string",
-          "description": "Server timestamp when the quest was created."
-        },
-        "updatedAt": {
-          "type": "string",
-          "description": "Server timestamp when the quest was last updated."
-        }
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "questKind": { "type": "string", "enum": ["savings_goal", "habit_quest", "knowledge_lesson"] },
+        "title": { "type": "string", "maxLength": 100 },
+        "summary": { "type": "string", "maxLength": 300 },
+        "lessonBody": { "type": "string", "maxLength": 3000 },
+        "quizQuestion": { "type": "string", "maxLength": 240 },
+        "quizOptionA": { "type": "string", "maxLength": 140 },
+        "quizOptionB": { "type": "string", "maxLength": 140 },
+        "quizOptionC": { "type": "string", "maxLength": 140 },
+        "quizCorrectIndex": { "type": "integer", "minimum": -1, "maximum": 2 },
+        "targetAmount": { "type": "number", "minimum": 0, "maximum": 1000000000 },
+        "currentAmount": { "type": "number", "minimum": 0, "maximum": 1000000000 },
+        "xpReward": { "type": "integer", "minimum": 10, "maximum": 1000 },
+        "difficulty": { "type": "string", "enum": ["starter", "steady", "mastery"] },
+        "status": { "type": "string", "enum": ["active", "completed"] },
+        "createdAt": { "type": "string", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "description": "Server timestamp" }
       },
       "required": [
-        "ownerId",
-        "questKind",
-        "title",
-        "summary",
-        "lessonBody",
-        "quizQuestion",
-        "quizOptionA",
-        "quizOptionB",
-        "quizOptionC",
-        "quizCorrectIndex",
-        "targetAmount",
-        "currentAmount",
-        "xpReward",
-        "difficulty",
-        "status",
-        "createdAt",
-        "updatedAt"
+        "ownerId", "questKind", "title", "summary", "lessonBody", "quizQuestion",
+        "quizOptionA", "quizOptionB", "quizOptionC", "quizCorrectIndex",
+        "targetAmount", "currentAmount", "xpReward", "difficulty", "status",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "MonetizationVote": {
+      "title": "Monetization Feedback Vote",
+      "description": "Per-user preference vote from the Merchant Airship monetization lab.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "favoriteTier": {
+          "type": "string",
+          "enum": ["sunrise_pass_monthly", "cosmetic_packs", "dlc_expansion_islands", "keep_free_b2b"]
+        },
+        "topProFeature": {
+          "type": "string",
+          "enum": ["pro_life_simulators", "unlimited_wallets_analytics", "coop_family_quests", "world_themes_cosmetics"]
+        },
+        "fairMonthlyPrice": {
+          "type": "string",
+          "enum": ["rm9_usd2", "rm15_usd4", "rm25_usd6", "one_time_only"]
+        },
+        "feedbackNote": { "type": "string", "maxLength": 280 },
+        "createdAt": { "type": "string", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "description": "Server timestamp" }
+      },
+      "required": [
+        "ownerId", "favoriteTier", "topProFeature", "fairMonthlyPrice",
+        "feedbackNote", "createdAt", "updatedAt"
       ]
     }
   },
   "firestore": {
     "/profiles/{userId}": {
       "schema": "Profile",
-      "description": "User gamified financial progression and settings."
+      "description": "User XP, Dawn Rank, streak, currency, and budget target."
+    },
+    "/gameStates/{userId}": {
+      "schema": "GameState",
+      "description": "Overworld adventure state: Sun Coins, stage stars, landmarks, themes, Dawn Beacon, Pro preview."
     },
     "/wallets/{walletId}": {
       "schema": "Wallet",
-      "description": "User-owned wallets and balance accounts."
+      "description": "Real-life user-owned wallet accounts inside Vault House."
     },
     "/transactions/{transactionId}": {
       "schema": "Transaction",
-      "description": "User-owned financial ledger entries."
+      "description": "Real-life financial ledger entries inside Vault House."
     },
     "/quests/{questId}": {
       "schema": "Quest",
-      "description": "User-owned savings quests, habit challenges, and academy lessons."
+      "description": "Real-life savings goals, habit quests, and legacy lesson records."
+    },
+    "/monetizationVotes/{userId}": {
+      "schema": "MonetizationVote",
+      "description": "In-app monetization pricing and feature preference votes."
     }
   }
 }
