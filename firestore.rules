@@ -14,16 +14,19 @@ rules_version = '2';
 //    themeEmeraldUnlocked (bool), themeNeonUnlocked (bool), themeKyotoUnlocked (bool),
 //    founderProPreview (bool), lastBeaconDate ('' or YYYY-MM-DD),
 //    createdAt (== request.time on create, immutable), updatedAt (== request.time).
+//    Updates: stars/unlocks never regress, totalStars == sum(stageStars), purchases deduct exact
+//    catalog price, non-purchase writes earn 0..600 coins, equipped theme must be owned or Pro.
 // 3. /wallets/{walletId}: ownerId, name (1..60 trimmed), walletType, balance, accentTone,
 //    createdAt (immutable), updatedAt.
-// 4. /transactions/{transactionId}: ownerId, walletId (no '/', caller-owned via existsAfter/getAfter),
+// 4. /transactions/{transactionId}: ownerId, walletId ([A-Za-z0-9_-]{1,128}, caller-owned via existsAfter/getAfter),
 //    walletName (1..60 trimmed), txType, category, amount (>0), note (1..160 trimmed),
 //    occurredOn (YYYY-MM-DD), xpEarned (int, 0..500), mindfulTag, createdAt (immutable).
 // 5. /quests/{questId}: ownerId, questKind (immutable), title (1..100 trimmed),
 //    summary (1..300 trimmed), lessonBody (<=3000), quizQuestion (<=240),
 //    quizOptionA..C (<=140), quizCorrectIndex (int, -1..2, immutable),
-//    targetAmount (number, immutable), currentAmount (number), xpReward (int, 10..1000, immutable),
-//    difficulty, status (active|completed), createdAt (immutable), updatedAt.
+//    targetAmount (number, immutable), currentAmount (number, 0 on create, never decreases),
+//    xpReward (int, 10..1000, immutable), difficulty, status (active|completed; completed is final),
+//    createdAt (immutable), updatedAt.
 // 6. /monetizationVotes/{userId}: ownerId (== userId), favoriteTier, topProFeature,
 //    fairMonthlyPrice, feedbackNote (<=280), createdAt (immutable), updatedAt.
 //
@@ -184,7 +187,7 @@ service cloud.firestore {
         ])
         && data.ownerId is string && data.ownerId.size() > 0 && data.ownerId.size() <= 128
         && data.walletId is string && data.walletId.size() > 0 && data.walletId.size() <= 128
-        && !data.walletId.matches('.*/.*')
+        && data.walletId.matches('^[A-Za-z0-9_-]{1,128}$')
         && isNonEmptyString(data.walletName, 60)
         && data.txType is string && data.txType in ['income', 'expense', 'transfer_save']
         && data.category is string
@@ -242,7 +245,8 @@ service cloud.firestore {
           'ownerId', 'favoriteTier', 'topProFeature', 'fairMonthlyPrice',
           'feedbackNote', 'createdAt', 'updatedAt'
         ])
-        && data.ownerId is string && data.ownerId == userId && data.ownerId.size() <= 128
+        && data.ownerId is string && data.ownerId == userId
+        && data.ownerId.size() > 0 && data.ownerId.size() <= 128
         && data.favoriteTier is string
         && data.favoriteTier in ['sunrise_pass_monthly', 'cosmetic_packs', 'dlc_expansion_islands', 'keep_free_b2b']
         && data.topProFeature is string
@@ -252,6 +256,70 @@ service cloud.firestore {
         && data.feedbackNote is string && data.feedbackNote.size() <= 280
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
+    }
+
+    // ---- Game economy guards (gameStates updates) ----
+    // Stage star ratings, total stars, cleared-stage count, landmarks and theme unlocks
+    // may only move forward. A single write may add at most one cleared stage.
+    function isStarKeptOrRaised(next, prev, key) {
+      return next.stageStars[key] >= prev.stageStars[key];
+    }
+
+    function isUnlockKept(nextVal, prevVal) {
+      return prevVal == false || nextVal == true;
+    }
+
+    function isProgressMonotonic(next, prev) {
+      let s = next.stageStars;
+      return isStarKeptOrRaised(next, prev, 'm1') && isStarKeptOrRaised(next, prev, 'm2') && isStarKeptOrRaised(next, prev, 'm3')
+        && isStarKeptOrRaised(next, prev, 's1') && isStarKeptOrRaised(next, prev, 's2') && isStarKeptOrRaised(next, prev, 's3')
+        && isStarKeptOrRaised(next, prev, 'h1') && isStarKeptOrRaised(next, prev, 'h2') && isStarKeptOrRaised(next, prev, 'h3')
+        && isStarKeptOrRaised(next, prev, 'c1') && isStarKeptOrRaised(next, prev, 'c2') && isStarKeptOrRaised(next, prev, 'c3')
+        && isStarKeptOrRaised(next, prev, 'p1') && isStarKeptOrRaised(next, prev, 'p2')
+        && next.totalStars == s.m1 + s.m2 + s.m3 + s.s1 + s.s2 + s.s3 + s.h1 + s.h2 + s.h3
+          + s.c1 + s.c2 + s.c3 + s.p1 + s.p2
+        && next.completedStagesCount >= prev.completedStagesCount
+        && next.completedStagesCount <= prev.completedStagesCount + 1
+        && next.completedStagesCount <= next.totalStars
+        && isUnlockKept(next.landmarks.windmill, prev.landmarks.windmill)
+        && isUnlockKept(next.landmarks.lighthouse, prev.landmarks.lighthouse)
+        && isUnlockKept(next.landmarks.forge, prev.landmarks.forge)
+        && isUnlockKept(next.landmarks.observatory, prev.landmarks.observatory)
+        && isUnlockKept(next.themeEmeraldUnlocked, prev.themeEmeraldUnlocked)
+        && isUnlockKept(next.themeNeonUnlocked, prev.themeNeonUnlocked)
+        && isUnlockKept(next.themeKyotoUnlocked, prev.themeKyotoUnlocked);
+    }
+
+    function priceIfNewlyUnlocked(nextVal, prevVal, price) {
+      return (nextVal == true && prevVal == false) ? price : 0;
+    }
+
+    // Catalog prices mirror src/worldData.js (LANDMARKS, MAP_THEMES).
+    function coinsSpent(next, prev) {
+      return priceIfNewlyUnlocked(next.landmarks.windmill, prev.landmarks.windmill, 180)
+        + priceIfNewlyUnlocked(next.landmarks.lighthouse, prev.landmarks.lighthouse, 320)
+        + priceIfNewlyUnlocked(next.landmarks.forge, prev.landmarks.forge, 480)
+        + priceIfNewlyUnlocked(next.landmarks.observatory, prev.landmarks.observatory, 700)
+        + priceIfNewlyUnlocked(next.themeEmeraldUnlocked, prev.themeEmeraldUnlocked, 220)
+        + priceIfNewlyUnlocked(next.themeNeonUnlocked, prev.themeNeonUnlocked, 350)
+        + priceIfNewlyUnlocked(next.themeKyotoUnlocked, prev.themeKyotoUnlocked, 420);
+    }
+
+    // Purchases must deduct the exact price and earn nothing; otherwise a write may earn
+    // 0..600 coins (top stage reward 387 x 1.5 Dawn Beacon boost, rounded up).
+    function isCoinLedgerValid(next, prev) {
+      let spent = coinsSpent(next, prev);
+      let earned = next.sunCoins - prev.sunCoins + spent;
+      return (spent > 0 && earned == 0)
+        || (spent == 0 && earned >= 0 && earned <= 600);
+    }
+
+    function isThemeEquippable(data) {
+      return data.activeTheme == 'golden_dawn'
+        || data.founderProPreview == true
+        || (data.activeTheme == 'emerald_tropics' && data.themeEmeraldUnlocked == true)
+        || (data.activeTheme == 'neon_kl' && data.themeNeonUnlocked == true)
+        || (data.activeTheme == 'kyoto_dusk' && data.themeKyotoUnlocked == true);
     }
 
     match /profiles/{userId} {
@@ -273,11 +341,19 @@ service cloud.firestore {
         && request.resource.data.xp >= resource.data.xp
         && request.resource.data.xp <= resource.data.xp + 500
         && request.resource.data.level >= resource.data.level
+        && request.resource.data.level <= resource.data.level + 2
+        && request.resource.data.level <= math.floor(request.resource.data.xp / 250.0) + 1
+        && (
+          request.resource.data.streakDays == 1
+          || request.resource.data.streakDays == resource.data.streakDays
+          || (request.resource.data.streakDays == resource.data.streakDays + 1
+              && request.resource.data.lastActiveDate != resource.data.lastActiveDate)
+        )
         && request.resource.data.completedLessonsCount >= resource.data.completedLessonsCount
         && request.resource.data.completedLessonsCount <= resource.data.completedLessonsCount + 1
         && request.resource.data.questsCompletedCount >= resource.data.questsCompletedCount
         && request.resource.data.questsCompletedCount <= resource.data.questsCompletedCount + 1;
-      allow delete: if isOwner(userId);
+      allow delete: if isOwner(userId) && resource != null;
     }
 
     match /gameStates/{userId} {
@@ -294,13 +370,21 @@ service cloud.firestore {
         && request.resource.data.themeKyotoUnlocked == false
         && request.resource.data.founderProPreview == false
         && request.resource.data.lastBeaconDate == ''
+        && request.resource.data.stageStars == {'m1': 0, 'm2': 0, 'm3': 0, 's1': 0, 's2': 0, 's3': 0, 'h1': 0, 'h2': 0, 'h3': 0, 'c1': 0, 'c2': 0, 'c3': 0, 'p1': 0, 'p2': 0}
+        && request.resource.data.landmarks == {'windmill': false, 'lighthouse': false, 'forge': false, 'observatory': false}
         && request.resource.data.createdAt == request.time
         && request.resource.data.updatedAt == request.time;
       allow update: if isOwner(userId)
         && isValidGameState(request.resource.data, userId)
         && areImmutableFieldsUnchanged(['ownerId', 'createdAt'])
-        && request.resource.data.updatedAt == request.time;
-      allow delete: if isOwner(userId);
+        && request.resource.data.updatedAt == request.time
+        && isProgressMonotonic(request.resource.data, resource.data)
+        && isCoinLedgerValid(request.resource.data, resource.data)
+        && (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['activeTheme'])
+          || isThemeEquippable(request.resource.data)
+        );
+      allow delete: if isOwner(userId) && resource != null;
     }
 
     match /wallets/{walletId} {
@@ -316,7 +400,7 @@ service cloud.firestore {
         && isValidWallet(request.resource.data)
         && areImmutableFieldsUnchanged(['ownerId', 'createdAt'])
         && request.resource.data.updatedAt == request.time;
-      allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow delete: if isAuthenticated() && resource != null && resource.data.ownerId == request.auth.uid;
     }
 
     match /transactions/{transactionId} {
@@ -327,9 +411,10 @@ service cloud.firestore {
         && isValidTransaction(request.resource.data)
         && request.resource.data.createdAt == request.time
         && existsAfter(/databases/$(database)/documents/wallets/$(request.resource.data.walletId))
-        && getAfter(/databases/$(database)/documents/wallets/$(request.resource.data.walletId)).data.ownerId == request.auth.uid;
+        && getAfter(/databases/$(database)/documents/wallets/$(request.resource.data.walletId)).data.ownerId == request.auth.uid
+        && request.resource.data.walletName == getAfter(/databases/$(database)/documents/wallets/$(request.resource.data.walletId)).data.name;
       allow update: if false;
-      allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow delete: if isAuthenticated() && resource != null && resource.data.ownerId == request.auth.uid;
     }
 
     match /quests/{questId} {
@@ -339,6 +424,7 @@ service cloud.firestore {
         && request.resource.data.ownerId == request.auth.uid
         && isValidQuest(request.resource.data)
         && request.resource.data.status == 'active'
+        && request.resource.data.currentAmount == 0
         && request.resource.data.createdAt == request.time
         && request.resource.data.updatedAt == request.time
         && (
@@ -350,8 +436,10 @@ service cloud.firestore {
         && resource.data.ownerId == request.auth.uid
         && isValidQuest(request.resource.data)
         && areImmutableFieldsUnchanged(['ownerId', 'questKind', 'xpReward', 'targetAmount', 'quizCorrectIndex', 'createdAt'])
-        && request.resource.data.updatedAt == request.time;
-      allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.currentAmount >= resource.data.currentAmount
+        && (resource.data.status != 'completed' || request.resource.data.status == 'completed');
+      allow delete: if isAuthenticated() && resource != null && resource.data.ownerId == request.auth.uid;
     }
 
     match /monetizationVotes/{userId} {
