@@ -1,43 +1,42 @@
 rules_version = '2';
 
-// Assumed Data Model:
-// 1. Collection /profiles/{userId} (ID: Firebase Auth UID)
-//    fields: ownerId (string, == userId, <= 128, immutable), displayName (string, 1..80),
-//            currency (enum: MYR|USD|SGD|EUR|GBP), xp (number, 0..10000000),
-//            level (number, 1..500), streakDays (number, 0..10000),
-//            lastActiveDate (string, YYYY-MM-DD), completedLessonsCount (number, 0..1000),
-//            questsCompletedCount (number, 0..10000), monthlyBudgetTarget (number, 0..1000000000),
-//            createdAt (timestamp, immutable), updatedAt (timestamp)
-// 2. Collection /wallets/{walletId} (ID: auto-generated)
-//    fields: ownerId (string, == request.auth.uid, <= 128, immutable), name (string, 1..60),
-//            walletType (enum: cash|bank|savings|ewallet|investment),
-//            balance (number, -1000000000..1000000000),
-//            accentTone (enum: amber|emerald|teal|coral|slate),
-//            createdAt (timestamp, immutable), updatedAt (timestamp)
-// 3. Collection /transactions/{transactionId} (ID: auto-generated)
-//    fields: ownerId (string, == request.auth.uid, <= 128, immutable),
-//            walletId (string, 1..128, immutable, must reference caller-owned wallet),
-//            walletName (string, 1..60), txType (enum: income|expense|transfer_save),
-//            category (enum of 10 standard categories), amount (number, >0..1000000000),
-//            note (string, 1..160), occurredOn (string, YYYY-MM-DD),
-//            xpEarned (number, 0..500), mindfulTag (enum: need|want|future|income),
-//            createdAt (timestamp, immutable)
-// 4. Collection /quests/{questId} (ID: auto-generated or <uid>_<slug>)
-//    fields: ownerId (string, == request.auth.uid, <= 128, immutable),
-//            questKind (enum: savings_goal|habit_quest|knowledge_lesson, immutable),
-//            title (string, 1..100), summary (string, 1..300), lessonBody (string, <=3000),
-//            quizQuestion (string, <=240), quizOptionA..C (string, <=140),
-//            quizCorrectIndex (number, -1..2), targetAmount (number, 0..1000000000),
-//            currentAmount (number, 0..1000000000), xpReward (number, 10..1000),
-//            difficulty (enum: starter|steady|mastery), status (enum: active|completed),
-//            createdAt (timestamp, immutable), updatedAt (timestamp)
+// Assumed Data Model (SunRise v2):
+// 1. /profiles/{userId}: ownerId (== userId), displayName (1..80 trimmed), currency,
+//    xp (int, 0..10000000), level (int, 1..500), streakDays (int, 0..10000),
+//    lastActiveDate (YYYY-MM-DD), completedLessonsCount (int, 0..1000),
+//    questsCompletedCount (int, 0..10000), monthlyBudgetTarget (number),
+//    createdAt (== request.time on create, immutable), updatedAt (== request.time).
+// 2. /gameStates/{userId}: ownerId (== userId), sunCoins (int, 0..10000000),
+//    totalStars (int, 0..42), completedStagesCount (int, 0..14),
+//    stageStars (map with exact 14 int keys m1..p2 each 0..3),
+//    landmarks (map with exact 4 bool keys windmill, lighthouse, forge, observatory),
+//    activeTheme (golden_dawn|emerald_tropics|neon_kl|kyoto_dusk),
+//    themeEmeraldUnlocked (bool), themeNeonUnlocked (bool), themeKyotoUnlocked (bool),
+//    founderProPreview (bool), lastBeaconDate ('' or YYYY-MM-DD),
+//    createdAt (== request.time on create, immutable), updatedAt (== request.time).
+//    Updates: stars/unlocks never regress, totalStars == sum(stageStars), purchases deduct exact
+//    catalog price, non-purchase writes earn 0..600 coins, equipped theme must be owned or Pro.
+// 3. /wallets/{walletId}: ownerId, name (1..60 trimmed), walletType, balance, accentTone,
+//    createdAt (immutable), updatedAt.
+// 4. /transactions/{transactionId}: ownerId, walletId ([A-Za-z0-9_-]{1,128}, caller-owned via existsAfter/getAfter),
+//    walletName (1..60 trimmed), txType, category, amount (>0), note (1..160 trimmed),
+//    occurredOn (YYYY-MM-DD), xpEarned (int, 0..500), mindfulTag, createdAt (immutable).
+// 5. /quests/{questId}: ownerId, questKind (immutable), title (1..100 trimmed),
+//    summary (1..300 trimmed), lessonBody (<=3000), quizQuestion (<=240),
+//    quizOptionA..C (<=140), quizCorrectIndex (int, -1..2, immutable),
+//    targetAmount (number, immutable), currentAmount (number, 0 on create, never decreases),
+//    xpReward (int, 10..1000, immutable), difficulty, status (active|completed; completed is final),
+//    createdAt (immutable), updatedAt.
+// 6. /monetizationVotes/{userId}: ownerId (== userId), favoriteTier, topProFeature,
+//    fairMonthlyPrice, feedbackNote (<=280), createdAt (immutable), updatedAt.
 //
 // Access Matrix:
-// - /profiles/{userId}: get, create, update, delete -> owner only (isOwner(userId)); list denied.
-// - /wallets/{walletId}: get, list, create, update, delete -> owner only (ownerId == request.auth.uid).
-// - /transactions/{transactionId}: get, list, create, update, delete -> owner only (ownerId == request.auth.uid);
-//     create also enforces caller ownership of referenced walletId via existsAfter + getAfter.
-// - /quests/{questId}: get, list, create, update, delete -> owner only (ownerId == request.auth.uid).
+// - /profiles/{userId}: get/create/update/delete owner only; list denied.
+// - /gameStates/{userId}: get/create/update/delete owner only; list denied.
+// - /monetizationVotes/{userId}: get/create/update/delete owner only; list denied.
+// - /wallets/{walletId}: get/list/create/update/delete owner only.
+// - /transactions/{transactionId}: get/list/create/delete owner only; update denied.
+// - /quests/{questId}: get/list/create/update/delete owner only (create binds questId).
 
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -61,10 +60,39 @@ service cloud.firestore {
       return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
     }
 
+    function isNonEmptyString(val, maxLen) {
+      return val is string && val.trim().size() > 0 && val.size() <= maxLen;
+    }
+
     function isIsoDate(val) {
       return val is string
         && val.size() == 10
-        && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+        && val.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$');
+    }
+
+    function isValidStar(val) {
+      return val is int && val >= 0 && val <= 3;
+    }
+
+    function isValidStageStars(m) {
+      return m is map
+        && m.keys().hasAll(['m1', 'm2', 'm3', 's1', 's2', 's3', 'h1', 'h2', 'h3', 'c1', 'c2', 'c3', 'p1', 'p2'])
+        && m.keys().hasOnly(['m1', 'm2', 'm3', 's1', 's2', 's3', 'h1', 'h2', 'h3', 'c1', 'c2', 'c3', 'p1', 'p2'])
+        && isValidStar(m.m1) && isValidStar(m.m2) && isValidStar(m.m3)
+        && isValidStar(m.s1) && isValidStar(m.s2) && isValidStar(m.s3)
+        && isValidStar(m.h1) && isValidStar(m.h2) && isValidStar(m.h3)
+        && isValidStar(m.c1) && isValidStar(m.c2) && isValidStar(m.c3)
+        && isValidStar(m.p1) && isValidStar(m.p2);
+    }
+
+    function isValidLandmarks(m) {
+      return m is map
+        && m.keys().hasAll(['windmill', 'lighthouse', 'forge', 'observatory'])
+        && m.keys().hasOnly(['windmill', 'lighthouse', 'forge', 'observatory'])
+        && m.windmill is bool
+        && m.lighthouse is bool
+        && m.forge is bool
+        && m.observatory is bool;
     }
 
     function isValidProfile(data, userId) {
@@ -82,30 +110,50 @@ service cloud.firestore {
         && data.ownerId == userId
         && data.ownerId.size() > 0
         && data.ownerId.size() <= 128
-        && data.displayName is string
-        && data.displayName.size() > 0
-        && data.displayName.size() <= 80
+        && isNonEmptyString(data.displayName, 80)
         && data.currency is string
         && data.currency in ['MYR', 'USD', 'SGD', 'EUR', 'GBP']
-        && data.xp is number
-        && data.xp >= 0
-        && data.xp <= 10000000
-        && data.level is number
-        && data.level >= 1
-        && data.level <= 500
-        && data.streakDays is number
-        && data.streakDays >= 0
-        && data.streakDays <= 10000
+        && data.xp is int && data.xp >= 0 && data.xp <= 10000000
+        && data.level is int && data.level >= 1 && data.level <= 500
+        && data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 10000
         && isIsoDate(data.lastActiveDate)
-        && data.completedLessonsCount is number
-        && data.completedLessonsCount >= 0
-        && data.completedLessonsCount <= 1000
-        && data.questsCompletedCount is number
-        && data.questsCompletedCount >= 0
-        && data.questsCompletedCount <= 10000
-        && data.monthlyBudgetTarget is number
-        && data.monthlyBudgetTarget >= 0
-        && data.monthlyBudgetTarget <= 1000000000
+        && data.completedLessonsCount is int && data.completedLessonsCount >= 0 && data.completedLessonsCount <= 1000
+        && data.questsCompletedCount is int && data.questsCompletedCount >= 0 && data.questsCompletedCount <= 10000
+        && data.monthlyBudgetTarget is number && data.monthlyBudgetTarget >= 0 && data.monthlyBudgetTarget <= 1000000000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGameState(data, userId) {
+      return hasRequiredFields([
+          'ownerId', 'sunCoins', 'totalStars', 'completedStagesCount',
+          'stageStars', 'landmarks', 'activeTheme',
+          'themeEmeraldUnlocked', 'themeNeonUnlocked', 'themeKyotoUnlocked',
+          'founderProPreview', 'lastBeaconDate', 'createdAt', 'updatedAt'
+        ])
+        && hasOnlyAllowedFields([
+          'ownerId', 'sunCoins', 'totalStars', 'completedStagesCount',
+          'stageStars', 'landmarks', 'activeTheme',
+          'themeEmeraldUnlocked', 'themeNeonUnlocked', 'themeKyotoUnlocked',
+          'founderProPreview', 'lastBeaconDate', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId.size() > 0
+        && data.ownerId.size() <= 128
+        && data.sunCoins is int && data.sunCoins >= 0 && data.sunCoins <= 10000000
+        && data.totalStars is int && data.totalStars >= 0 && data.totalStars <= 42
+        && data.completedStagesCount is int && data.completedStagesCount >= 0 && data.completedStagesCount <= 14
+        && isValidStageStars(data.stageStars)
+        && isValidLandmarks(data.landmarks)
+        && data.activeTheme is string
+        && data.activeTheme in ['golden_dawn', 'emerald_tropics', 'neon_kl', 'kyoto_dusk']
+        && data.themeEmeraldUnlocked is bool
+        && data.themeNeonUnlocked is bool
+        && data.themeKyotoUnlocked is bool
+        && data.founderProPreview is bool
+        && data.lastBeaconDate is string
+        && (data.lastBeaconDate == '' || isIsoDate(data.lastBeaconDate))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -117,17 +165,11 @@ service cloud.firestore {
         && hasOnlyAllowedFields([
           'ownerId', 'name', 'walletType', 'balance', 'accentTone', 'createdAt', 'updatedAt'
         ])
-        && data.ownerId is string
-        && data.ownerId.size() > 0
-        && data.ownerId.size() <= 128
-        && data.name is string
-        && data.name.size() > 0
-        && data.name.size() <= 60
+        && data.ownerId is string && data.ownerId.size() > 0 && data.ownerId.size() <= 128
+        && isNonEmptyString(data.name, 60)
         && data.walletType is string
         && data.walletType in ['cash', 'bank', 'savings', 'ewallet', 'investment']
-        && data.balance is number
-        && data.balance >= -1000000000
-        && data.balance <= 1000000000
+        && data.balance is number && data.balance >= -1000000000 && data.balance <= 1000000000
         && data.accentTone is string
         && data.accentTone in ['amber', 'emerald', 'teal', 'coral', 'slate']
         && data.createdAt is timestamp
@@ -143,35 +185,22 @@ service cloud.firestore {
           'ownerId', 'walletId', 'walletName', 'txType', 'category',
           'amount', 'note', 'occurredOn', 'xpEarned', 'mindfulTag', 'createdAt'
         ])
-        && data.ownerId is string
-        && data.ownerId.size() > 0
-        && data.ownerId.size() <= 128
-        && data.walletId is string
-        && data.walletId.size() > 0
-        && data.walletId.size() <= 128
-        && data.walletName is string
-        && data.walletName.size() > 0
-        && data.walletName.size() <= 60
-        && data.txType is string
-        && data.txType in ['income', 'expense', 'transfer_save']
+        && data.ownerId is string && data.ownerId.size() > 0 && data.ownerId.size() <= 128
+        && data.walletId is string && data.walletId.size() > 0 && data.walletId.size() <= 128
+        && data.walletId.matches('^[A-Za-z0-9_-]{1,128}$')
+        && isNonEmptyString(data.walletName, 60)
+        && data.txType is string && data.txType in ['income', 'expense', 'transfer_save']
         && data.category is string
         && data.category in [
           'Salary & Income', 'Food & Dining', 'Transport', 'Bills & Utilities',
           'Shopping', 'Health & Wellness', 'Learning', 'Savings & Goals',
           'Entertainment', 'Other'
         ]
-        && data.amount is number
-        && data.amount > 0
-        && data.amount <= 1000000000
-        && data.note is string
-        && data.note.size() > 0
-        && data.note.size() <= 160
+        && data.amount is number && data.amount > 0 && data.amount <= 1000000000
+        && isNonEmptyString(data.note, 160)
         && isIsoDate(data.occurredOn)
-        && data.xpEarned is number
-        && data.xpEarned >= 0
-        && data.xpEarned <= 500
-        && data.mindfulTag is string
-        && data.mindfulTag in ['need', 'want', 'future', 'income']
+        && data.xpEarned is int && data.xpEarned >= 0 && data.xpEarned <= 500
+        && data.mindfulTag is string && data.mindfulTag in ['need', 'want', 'future', 'income']
         && data.createdAt is timestamp;
     }
 
@@ -188,94 +217,243 @@ service cloud.firestore {
           'quizCorrectIndex', 'targetAmount', 'currentAmount', 'xpReward',
           'difficulty', 'status', 'createdAt', 'updatedAt'
         ])
-        && data.ownerId is string
-        && data.ownerId.size() > 0
-        && data.ownerId.size() <= 128
-        && data.questKind is string
-        && data.questKind in ['savings_goal', 'habit_quest', 'knowledge_lesson']
-        && data.title is string
-        && data.title.size() > 0
-        && data.title.size() <= 100
-        && data.summary is string
-        && data.summary.size() > 0
-        && data.summary.size() <= 300
-        && data.lessonBody is string
-        && data.lessonBody.size() <= 3000
-        && data.quizQuestion is string
-        && data.quizQuestion.size() <= 240
-        && data.quizOptionA is string
-        && data.quizOptionA.size() <= 140
-        && data.quizOptionB is string
-        && data.quizOptionB.size() <= 140
-        && data.quizOptionC is string
-        && data.quizOptionC.size() <= 140
-        && data.quizCorrectIndex is number
-        && data.quizCorrectIndex >= -1
-        && data.quizCorrectIndex <= 2
-        && data.targetAmount is number
-        && data.targetAmount >= 0
-        && data.targetAmount <= 1000000000
-        && data.currentAmount is number
-        && data.currentAmount >= 0
-        && data.currentAmount <= 1000000000
-        && data.xpReward is number
-        && data.xpReward >= 10
-        && data.xpReward <= 1000
-        && data.difficulty is string
-        && data.difficulty in ['starter', 'steady', 'mastery']
-        && data.status is string
-        && data.status in ['active', 'completed']
+        && data.ownerId is string && data.ownerId.size() > 0 && data.ownerId.size() <= 128
+        && data.questKind is string && data.questKind in ['savings_goal', 'habit_quest', 'knowledge_lesson']
+        && isNonEmptyString(data.title, 100)
+        && isNonEmptyString(data.summary, 300)
+        && data.lessonBody is string && data.lessonBody.size() <= 3000
+        && data.quizQuestion is string && data.quizQuestion.size() <= 240
+        && data.quizOptionA is string && data.quizOptionA.size() <= 140
+        && data.quizOptionB is string && data.quizOptionB.size() <= 140
+        && data.quizOptionC is string && data.quizOptionC.size() <= 140
+        && data.quizCorrectIndex is int && data.quizCorrectIndex >= -1 && data.quizCorrectIndex <= 2
+        && data.targetAmount is number && data.targetAmount >= 0 && data.targetAmount <= 1000000000
+        && data.currentAmount is number && data.currentAmount >= 0 && data.currentAmount <= 1000000000
+        && data.xpReward is int && data.xpReward >= 10 && data.xpReward <= 1000
+        && data.difficulty is string && data.difficulty in ['starter', 'steady', 'mastery']
+        && data.status is string && data.status in ['active', 'completed']
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
+    }
+
+    function isValidMonetizationVote(data, userId) {
+      return hasRequiredFields([
+          'ownerId', 'favoriteTier', 'topProFeature', 'fairMonthlyPrice',
+          'feedbackNote', 'createdAt', 'updatedAt'
+        ])
+        && hasOnlyAllowedFields([
+          'ownerId', 'favoriteTier', 'topProFeature', 'fairMonthlyPrice',
+          'feedbackNote', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId
+        && data.ownerId.size() > 0 && data.ownerId.size() <= 128
+        && data.favoriteTier is string
+        && data.favoriteTier in ['sunrise_pass_monthly', 'cosmetic_packs', 'dlc_expansion_islands', 'keep_free_b2b']
+        && data.topProFeature is string
+        && data.topProFeature in ['pro_life_simulators', 'unlimited_wallets_analytics', 'coop_family_quests', 'world_themes_cosmetics']
+        && data.fairMonthlyPrice is string
+        && data.fairMonthlyPrice in ['rm9_usd2', 'rm15_usd4', 'rm25_usd6', 'one_time_only']
+        && data.feedbackNote is string && data.feedbackNote.size() <= 280
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ---- Game economy guards (gameStates updates) ----
+    // Stage star ratings, total stars, cleared-stage count, landmarks and theme unlocks
+    // may only move forward. A single write may add at most one cleared stage.
+    function isStarKeptOrRaised(next, prev, key) {
+      return next.stageStars[key] >= prev.stageStars[key];
+    }
+
+    function isUnlockKept(nextVal, prevVal) {
+      return prevVal == false || nextVal == true;
+    }
+
+    function isProgressMonotonic(next, prev) {
+      let s = next.stageStars;
+      return isStarKeptOrRaised(next, prev, 'm1') && isStarKeptOrRaised(next, prev, 'm2') && isStarKeptOrRaised(next, prev, 'm3')
+        && isStarKeptOrRaised(next, prev, 's1') && isStarKeptOrRaised(next, prev, 's2') && isStarKeptOrRaised(next, prev, 's3')
+        && isStarKeptOrRaised(next, prev, 'h1') && isStarKeptOrRaised(next, prev, 'h2') && isStarKeptOrRaised(next, prev, 'h3')
+        && isStarKeptOrRaised(next, prev, 'c1') && isStarKeptOrRaised(next, prev, 'c2') && isStarKeptOrRaised(next, prev, 'c3')
+        && isStarKeptOrRaised(next, prev, 'p1') && isStarKeptOrRaised(next, prev, 'p2')
+        && next.totalStars == s.m1 + s.m2 + s.m3 + s.s1 + s.s2 + s.s3 + s.h1 + s.h2 + s.h3
+          + s.c1 + s.c2 + s.c3 + s.p1 + s.p2
+        && next.completedStagesCount >= prev.completedStagesCount
+        && next.completedStagesCount <= prev.completedStagesCount + 1
+        && next.completedStagesCount <= next.totalStars
+        && isUnlockKept(next.landmarks.windmill, prev.landmarks.windmill)
+        && isUnlockKept(next.landmarks.lighthouse, prev.landmarks.lighthouse)
+        && isUnlockKept(next.landmarks.forge, prev.landmarks.forge)
+        && isUnlockKept(next.landmarks.observatory, prev.landmarks.observatory)
+        && isUnlockKept(next.themeEmeraldUnlocked, prev.themeEmeraldUnlocked)
+        && isUnlockKept(next.themeNeonUnlocked, prev.themeNeonUnlocked)
+        && isUnlockKept(next.themeKyotoUnlocked, prev.themeKyotoUnlocked);
+    }
+
+    function priceIfNewlyUnlocked(nextVal, prevVal, price) {
+      return (nextVal == true && prevVal == false) ? price : 0;
+    }
+
+    // Catalog prices mirror src/worldData.js (LANDMARKS, MAP_THEMES).
+    function coinsSpent(next, prev) {
+      return priceIfNewlyUnlocked(next.landmarks.windmill, prev.landmarks.windmill, 180)
+        + priceIfNewlyUnlocked(next.landmarks.lighthouse, prev.landmarks.lighthouse, 320)
+        + priceIfNewlyUnlocked(next.landmarks.forge, prev.landmarks.forge, 480)
+        + priceIfNewlyUnlocked(next.landmarks.observatory, prev.landmarks.observatory, 700)
+        + priceIfNewlyUnlocked(next.themeEmeraldUnlocked, prev.themeEmeraldUnlocked, 220)
+        + priceIfNewlyUnlocked(next.themeNeonUnlocked, prev.themeNeonUnlocked, 350)
+        + priceIfNewlyUnlocked(next.themeKyotoUnlocked, prev.themeKyotoUnlocked, 420);
+    }
+
+    // Purchases must deduct the exact price and earn nothing; otherwise a write may earn
+    // 0..600 coins (top stage reward 387 x 1.5 Dawn Beacon boost, rounded up).
+    function isCoinLedgerValid(next, prev) {
+      let spent = coinsSpent(next, prev);
+      let earned = next.sunCoins - prev.sunCoins + spent;
+      return (spent > 0 && earned == 0)
+        || (spent == 0 && earned >= 0 && earned <= 600);
+    }
+
+    function isThemeEquippable(data) {
+      return data.activeTheme == 'golden_dawn'
+        || data.founderProPreview == true
+        || (data.activeTheme == 'emerald_tropics' && data.themeEmeraldUnlocked == true)
+        || (data.activeTheme == 'neon_kl' && data.themeNeonUnlocked == true)
+        || (data.activeTheme == 'kyoto_dusk' && data.themeKyotoUnlocked == true);
     }
 
     match /profiles/{userId} {
       allow get: if isOwner(userId);
       allow list: if false;
       allow create: if isOwner(userId)
-        && isValidProfile(request.resource.data, userId);
+        && isValidProfile(request.resource.data, userId)
+        && request.resource.data.xp == 50
+        && request.resource.data.level == 1
+        && request.resource.data.streakDays == 1
+        && request.resource.data.completedLessonsCount == 0
+        && request.resource.data.questsCompletedCount == 0
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
       allow update: if isOwner(userId)
         && isValidProfile(request.resource.data, userId)
-        && areImmutableFieldsUnchanged(['ownerId', 'createdAt']);
-      allow delete: if isOwner(userId);
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt'])
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.xp >= resource.data.xp
+        && request.resource.data.xp <= resource.data.xp + 500
+        && request.resource.data.level >= resource.data.level
+        && request.resource.data.level <= resource.data.level + 2
+        && request.resource.data.level <= math.floor(request.resource.data.xp / 250.0) + 1
+        && (
+          request.resource.data.streakDays == 1
+          || request.resource.data.streakDays == resource.data.streakDays
+          || (request.resource.data.streakDays == resource.data.streakDays + 1
+              && request.resource.data.lastActiveDate != resource.data.lastActiveDate)
+        )
+        && request.resource.data.completedLessonsCount >= resource.data.completedLessonsCount
+        && request.resource.data.completedLessonsCount <= resource.data.completedLessonsCount + 1
+        && request.resource.data.questsCompletedCount >= resource.data.questsCompletedCount
+        && request.resource.data.questsCompletedCount <= resource.data.questsCompletedCount + 1;
+      allow delete: if isOwner(userId) && resource != null;
+    }
+
+    match /gameStates/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && isValidGameState(request.resource.data, userId)
+        && request.resource.data.sunCoins == 100
+        && request.resource.data.totalStars == 0
+        && request.resource.data.completedStagesCount == 0
+        && request.resource.data.activeTheme == 'golden_dawn'
+        && request.resource.data.themeEmeraldUnlocked == false
+        && request.resource.data.themeNeonUnlocked == false
+        && request.resource.data.themeKyotoUnlocked == false
+        && request.resource.data.founderProPreview == false
+        && request.resource.data.lastBeaconDate == ''
+        && request.resource.data.stageStars == {'m1': 0, 'm2': 0, 'm3': 0, 's1': 0, 's2': 0, 's3': 0, 'h1': 0, 'h2': 0, 'h3': 0, 'c1': 0, 'c2': 0, 'c3': 0, 'p1': 0, 'p2': 0}
+        && request.resource.data.landmarks == {'windmill': false, 'lighthouse': false, 'forge': false, 'observatory': false}
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidGameState(request.resource.data, userId)
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt'])
+        && request.resource.data.updatedAt == request.time
+        && isProgressMonotonic(request.resource.data, resource.data)
+        && isCoinLedgerValid(request.resource.data, resource.data)
+        && (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['activeTheme'])
+          || isThemeEquippable(request.resource.data)
+        );
+      allow delete: if isOwner(userId) && resource != null;
     }
 
     match /wallets/{walletId} {
-      allow get, list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow get: if isAuthenticated() && resource != null && resource.data.ownerId == request.auth.uid;
+      allow list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
       allow create: if isAuthenticated()
         && request.resource.data.ownerId == request.auth.uid
-        && isValidWallet(request.resource.data);
+        && isValidWallet(request.resource.data)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
       allow update: if isAuthenticated()
         && resource.data.ownerId == request.auth.uid
         && isValidWallet(request.resource.data)
-        && areImmutableFieldsUnchanged(['ownerId', 'createdAt']);
-      allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt'])
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isAuthenticated() && resource != null && resource.data.ownerId == request.auth.uid;
     }
 
     match /transactions/{transactionId} {
-      allow get, list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow get: if isAuthenticated() && resource != null && resource.data.ownerId == request.auth.uid;
+      allow list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
       allow create: if isAuthenticated()
         && request.resource.data.ownerId == request.auth.uid
         && isValidTransaction(request.resource.data)
+        && request.resource.data.createdAt == request.time
         && existsAfter(/databases/$(database)/documents/wallets/$(request.resource.data.walletId))
-        && getAfter(/databases/$(database)/documents/wallets/$(request.resource.data.walletId)).data.ownerId == request.auth.uid;
-      allow update: if isAuthenticated()
-        && resource.data.ownerId == request.auth.uid
-        && isValidTransaction(request.resource.data)
-        && areImmutableFieldsUnchanged(['ownerId', 'walletId', 'createdAt']);
-      allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+        && getAfter(/databases/$(database)/documents/wallets/$(request.resource.data.walletId)).data.ownerId == request.auth.uid
+        && request.resource.data.walletName == getAfter(/databases/$(database)/documents/wallets/$(request.resource.data.walletId)).data.name;
+      allow update: if false;
+      allow delete: if isAuthenticated() && resource != null && resource.data.ownerId == request.auth.uid;
     }
 
     match /quests/{questId} {
-      allow get, list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow get: if isAuthenticated() && resource != null && resource.data.ownerId == request.auth.uid;
+      allow list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
       allow create: if isAuthenticated()
         && request.resource.data.ownerId == request.auth.uid
-        && isValidQuest(request.resource.data);
+        && isValidQuest(request.resource.data)
+        && request.resource.data.status == 'active'
+        && request.resource.data.currentAmount == 0
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && (
+          questId.matches('^[A-Za-z0-9]{20}$')
+          || (questId.size() > request.auth.uid.size() + 1
+              && questId[0 : request.auth.uid.size() + 1] == request.auth.uid + '_')
+        );
       allow update: if isAuthenticated()
         && resource.data.ownerId == request.auth.uid
         && isValidQuest(request.resource.data)
-        && areImmutableFieldsUnchanged(['ownerId', 'questKind', 'createdAt']);
-      allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+        && areImmutableFieldsUnchanged(['ownerId', 'questKind', 'xpReward', 'targetAmount', 'quizCorrectIndex', 'createdAt'])
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.currentAmount >= resource.data.currentAmount
+        && (resource.data.status != 'completed' || request.resource.data.status == 'completed');
+      allow delete: if isAuthenticated() && resource != null && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /monetizationVotes/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && isValidMonetizationVote(request.resource.data, userId)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidMonetizationVote(request.resource.data, userId)
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt'])
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isOwner(userId);
     }
   }
 }

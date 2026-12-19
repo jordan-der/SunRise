@@ -3,10 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>SunRise — Gamified Wallet, Cashflow & Financial Wisdom</title>
+    <title>SunRise — Playable Personal Finance World &amp; Wallet Vault</title>
     <meta
       name="description"
-      content="SunRise helps you track wallets and daily transactions, build mindful 50/30/20 money habits, level up through savings quests, and master real-life personal finance."
+      content="Explore Dawn Valley, play progressive financial mini-games from cashflow sorting to compound investing, upgrade your Sanctuary, and track real-life wallets in SunRise."
     />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -16,11 +16,11 @@
     />
     <link rel="stylesheet" href="/styles.css" />
   </head>
-  <body>
+  <body data-theme="golden_dawn">
     <div class="sunrise-shell">
       <header class="topbar">
         <div class="topbar-inner">
-          <a href="#brief" class="brand" id="brand-home-link">
+          <a href="#world" class="brand" id="brand-home-link">
             <span class="brand-mark" aria-hidden="true">
               <svg viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <circle cx="18" cy="20" r="8" fill="#EA8C1E" />
@@ -30,40 +30,52 @@
                   stroke-width="2.4"
                   stroke-linecap="round"
                 />
-                <path
-                  d="M6 25.5H30"
-                  stroke="#1B2432"
-                  stroke-width="2.2"
-                  stroke-linecap="round"
-                />
+                <path d="M6 25.5H30" stroke="#1B2432" stroke-width="2.2" stroke-linecap="round" />
               </svg>
             </span>
             <span class="brand-text">
               <span class="brand-name">SunRise</span>
-              <span class="brand-tagline">Mindful Wealth &amp; Quests</span>
+              <span class="brand-tagline">Dawn Valley Adventure</span>
             </span>
           </a>
 
-          <nav class="main-nav" aria-label="Primary Navigation">
-            <button type="button" class="nav-tab is-active" data-tab="brief" id="nav-tab-brief">
-              Morning Brief
+          <nav class="main-nav" aria-label="Game Navigation">
+            <button type="button" class="nav-tab is-active" data-tab="world" id="nav-tab-world">
+              World Map
             </button>
-            <button type="button" class="nav-tab" data-tab="wallets" id="nav-tab-wallets">
-              Wallets &amp; Ledger
+            <button type="button" class="nav-tab" data-tab="vault" id="nav-tab-vault">
+              Vault House
             </button>
-            <button type="button" class="nav-tab" data-tab="quests" id="nav-tab-quests">
-              Quests &amp; Goals
+            <button type="button" class="nav-tab" data-tab="sanctuary" id="nav-tab-sanctuary">
+              Sanctuary Shop
             </button>
-            <button type="button" class="nav-tab" data-tab="academy" id="nav-tab-academy">
-              Knowledge Academy
+            <button type="button" class="nav-tab" data-tab="codex" id="nav-tab-codex">
+              Codex
+            </button>
+            <button type="button" class="nav-tab" data-tab="airship" id="nav-tab-airship">
+              SunRise Pass
             </button>
           </nav>
 
           <div class="topbar-controls">
-            <div class="rank-pill" id="header-rank-pill" title="Current Dawn Rank and Level">
-              <span class="rank-level" id="header-level">Lv. 1</span>
-              <span class="rank-title" id="header-rank-name">Early Riser</span>
+            <div class="hud-counters">
+              <span class="hud-pill" id="hud-level-pill" title="Dawn Level & Rank">
+                <strong id="hud-level">Lv. 1</strong>
+              </span>
+              <span class="hud-pill is-stars" id="hud-stars-pill" title="Total Stars Earned">
+                ★ <strong id="hud-stars">0</strong>
+              </span>
+              <span class="hud-pill is-coins" id="hud-coins-pill" title="Sun Coins">
+                ☀ <strong id="hud-coins">100</strong>
+              </span>
+              <span class="hud-pill is-beacon" id="hud-beacon-pill" title="Log real wallet activity today for 1.5x Coins + Shield">
+                🔥 <span id="hud-beacon-text">Beacon Dim</span>
+              </span>
             </div>
+
+            <button type="button" id="btn-mute-audio" class="btn btn-secondary btn-sm" title="Toggle Sound Effects">
+              🔊 Sound
+            </button>
 
             <label class="sr-only" for="currency-select">Display Currency</label>
             <select id="currency-select" class="currency-select" aria-label="Currency">
@@ -75,7 +87,7 @@
             </select>
 
             <div id="auth-controls" class="auth-controls">
-              <button type="button" id="btn-signin" class="btn btn-primary">
+              <button type="button" id="btn-signin" class="btn btn-primary btn-sm">
                 Sign in with Google
               </button>
             </div>
@@ -106,8 +118,25 @@
       </div>
 
       <main class="main-content" id="main-content">
-        <!-- View rendered dynamically by src/app.js -->
+        <!-- Rendered dynamically by src/app.js -->
       </main>
+
+      <div id="arena-modal" class="arena-modal" role="dialog" aria-modal="true" aria-labelledby="arena-stage-title" hidden>
+        <div class="arena-backdrop" id="arena-backdrop"></div>
+        <div class="arena-dialog">
+          <div class="arena-header">
+            <div>
+              <span class="badge badge-amber" id="arena-stage-badge">1-1</span>
+              <h2 id="arena-stage-title" class="card-title" style="display: inline-block; margin-left: 8px;"></h2>
+            </div>
+            <button type="button" id="btn-close-arena" class="btn btn-secondary btn-sm">
+              Exit Mini-Game
+            </button>
+          </div>
+          <p id="arena-stage-brief" class="arena-brief"></p>
+          <div id="arena-stage-mount"></div>
+        </div>
+      </div>
 
       <div id="toast-region" class="toast-region" aria-live="polite"></div>
     </div>
