@@ -6,6 +6,9 @@
   "type": "module",
   "scripts": {
     "build": "esbuild src/app.js --bundle --format=esm --outfile=public/app.bundle.js --minify",
+    "lint": "eslint firestore.rules",
+    "test": "node --test test/*.test.mjs",
+    "check": "node scripts/check.mjs",
     "start": "node server.js"
   },
   "dependencies": {
